@@ -60,3 +60,12 @@ jobs:
         with:
           name: Pulse-android
           path: android-nativo/android/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Publicar o APK para baixar no celular
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android-nativo/android/app/build/outputs/apk/debug/app-debug.apk Pulse.apk
+          TAG="v1.${{ github.run_number }}"
+          gh release create "$TAG" Pulse.apk --repo "${{ github.repository }}" --title "Pulse $TAG" --latest \
+            --notes "Baixe o Pulse.apk no celular e instale. Ele entra por cima da versão anterior e mantém seus dados."
