@@ -1,0 +1,60 @@
+name: Gerar app Android do Pulse
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Criar a chave de assinatura (só na primeira vez)
+        run: |
+          if [ ! -f android-nativo/pulse.keystore ]; then
+            keytool -genkeypair -v -keystore android-nativo/pulse.keystore -storetype PKCS12 \
+              -alias pulse -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass pulse-android -keypass pulse-android -dname "CN=Pulse, O=Pulse, C=BR"
+            git config user.name "github-actions"
+            git config user.email "github-actions@users.noreply.github.com"
+            git add android-nativo/pulse.keystore
+            git commit -m "Chave de assinatura do app Android [skip ci]"
+            git push
+          fi
+
+      - name: Montar o projeto
+        working-directory: android-nativo
+        run: |
+          rm -rf www android
+          cp -r ../app www
+          npm install
+          npx cap add android
+          python3 preparar.py
+          npx cap sync android
+
+      - name: Gerar o APK
+        working-directory: android-nativo/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Pulse-android
+          path: android-nativo/android/app/build/outputs/apk/debug/app-debug.apk
